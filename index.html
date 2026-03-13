@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>채린의 동물의 숲 테트리스</title>
+    <style>
+        :root {
+            --bg-color: #88d8c0; 
+            --panel-color: #fdf5e6; 
+            --text-color: #5d4037; 
+            --accent-color: #ff9a00; 
+            --leaf-color: rgba(255, 255, 255, 0.25);
+            --board-width: 280px; /* 조금 더 콤팩트하게 조정 */
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            touch-action: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            background-image: radial-gradient(var(--leaf-color) 20%, transparent 20%),
+                              radial-gradient(var(--leaf-color) 20%, transparent 20%);
+            background-position: 0 0, 20px 20px;
+            background-size: 40px 40px;
+            color: var(--text-color);
+            font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        #game-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: var(--board-width);
+            gap: 0; /* 간격 제거 */
+        }
+
+        .header {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 12px;
+            background: var(--panel-color);
+            border-radius: 20px 20px 0 0;
+            border: 4px solid #fff;
+            border-bottom: none;
+        }
+
+        .stat-box {
+            background: #fff;
+            padding: 4px 8px;
+            border-radius: 12px;
+            min-width: 65px;
+            text-align: center;
+        }
+
+        .stat-label {
+            font-size: 9px;
+            font-weight: bold;
+            color: #a1887f;
+            display: block;
+        }
+
+        .stat-value {
+            font-size: 14px;
+            font-weight: 900;
+        }
+
+        #canvas-wrapper {
+            position: relative;
+            border: 5px solid #fff;
+            background-color: #fff;
+            width: var(--board-width);
+        }
+
+        canvas {
+            display: block;
+            background-color: #fafafa;
+            width: 100%;
+            height: auto;
+        }
+
+        #controls {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
+            width: var(--board-width);
+            padding: 10px;
+            background: var(--panel-color);
+            border-radius: 0 0 20px 20px;
+            border: 4px solid #fff;
+            border-top: none;
+        }
+
+        .btn {
+            background: #fff;
+            color: var(--text-color);
+            border: 1px solid #eee;
+            padding: 10px;
+            border-radius: 12px;
+            font-size: 18px;
+            font-weight: bold;
+            box-shadow: 0 3px 0 #d7ccc8;
+            transition: all 0.1s;
+        }
+
+        .btn:active {
+            transform: translateY(2px);
+            box-shadow: 0 1px 0 #d7ccc8;
+        }
+
+        .btn-wide {
+            grid-column: span 3;
+            background: #8bc34a; 
+            color: white;
+            border-color: #7cb342;
+            box-shadow: 0 3px 0 #558b2f;
+            font-size: 13px;
+            padding: 8px;
+        }
+
+        #overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(255, 255, 255, 0.94);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+            padding: 15px;
+            text-align: center;
+        }
+
+        #overlay h2 {
+            font-size: 18px;
+            margin-bottom: 15px;
+            font-weight: 900;
+            white-space: nowrap;
+        }
+
+        .game-btn {
+            padding: 10px 25px;
+            font-size: 14px;
+            font-weight: bold;
+            background: #ff9a00;
+            border: 2px solid #fff;
+            color: white;
+            border-radius: 40px;
+            box-shadow: 0 3px 8px rgba(0,0,0,0.1);
+        }
+
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div class="header">
+        <div class="stat-box">
+            <span class="stat-label">STAGE</span>
+            <span id="stage" class="stat-value">1</span>
+        </div>
+        <div class="stat-box">
+            <span class="stat-label">SCORE</span>
+            <span id="score" class="stat-value">0</span>
+        </div>
+        <div class="stat-box">
+            <span class="stat-label">LINES</span>
+            <span id="lines" class="stat-value">0</span>
+        </div>
+    </div>
+
+    <div id="canvas-wrapper">
+        <canvas id="tetris"></canvas>
+        <div id="overlay">
+            <h2 id="msg">🌱 채린의 테트리스 🌱</h2>
+            <button id="start-btn" class="game-btn">게임 시작!</button>
+            <button id="next-btn" class="game-btn hidden">다음 단계로! 🚀</button>
+        </div>
+    </div>
+
+    <div id="controls">
+        <button class="btn" id="btn-rotate">↻</button>
+        <button class="btn" id="btn-up">↑</button>
+        <button class="btn" id="btn-pause">⏸</button>
+        
+        <button class="btn" id="btn-left">←</button>
+        <button class="btn" id="btn-down">↓</button>
+        <button class="btn" id="btn-right">→</button>
+        
+        <button class="btn btn-wide" id="btn-drop">HARD DROP ✨</button>
+    </div>
+</div>
+
+<script>
+    const canvas = document.getElementById('tetris');
+    const context = canvas.getContext('2d');
+    const scoreElement = document.getElementById('score');
+    const linesElement = document.getElementById('lines');
+    const stageElement = document.getElementById('stage');
+    const overlay = document.getElementById('overlay');
+    const startBtn = document.getElementById('start-btn');
+    const nextBtn = document.getElementById('next-btn');
+    const msg = document.getElementById('msg');
+
+    const ROWS = 20;
+    const COLS = 10;
+    const BLOCK_SIZE = 20; // 캔버스 내부 논리적 크기 축소
+
+    // 캔버스 크기 설정 (화면 비율에 맞춰 유동적)
+    function setupCanvas() {
+        const wrapperWidth = document.getElementById('canvas-wrapper').clientWidth;
+        const actualBlockSize = wrapperWidth / COLS;
+        canvas.width = wrapperWidth;
+        canvas.height = actualBlockSize * ROWS;
+        context.setTransform(1, 0, 0, 1, 0, 0);
+        context.scale(actualBlockSize, actualBlockSize);
+    }
+
+    window.addEventListener('resize', setupCanvas);
+    setupCanvas();
+
+    function createPiece(type) {
+        if (type === 'I') return [[0, 1, 0, 0], [0, 1, 0, 0], [0, 1, 0, 0], [0, 1, 0, 0]];
+        if (type === 'L') return [[0, 2, 0], [0, 2, 0], [0, 2, 2]];
+        if (type === 'J') return [[0, 3, 0], [0, 3, 0], [3, 3, 0]];
+        if (type === 'O') return [[4, 4], [4, 4]];
+        if (type === 'Z') return [[5, 5, 0], [0, 5, 5], [0, 0, 0]];
+        if (type === 'S') return [[0, 6, 6], [6, 6, 0], [0, 0, 0]];
+        if (type === 'T') return [[0, 7, 0], [7, 7, 7], [0, 0, 0]];
+    }
+
+    const colors = [
+        null,
+        '#FF8A80', // I
+        '#FFD180', // L
+        '#80D8FF', // J
+        '#FFFF8D', // O
+        '#FF80AB', // Z
+        '#B9F6CA', // S
+        '#EA80FC', // T
+    ];
+
+    function createMatrix(w, h) {
+        const matrix = [];
+        while (h--) matrix.push(new Array(w).fill(0));
+        return matrix;
+    }
+
+    function draw() {
+        context.fillStyle = '#fff';
+        context.fillRect(0, 0, COLS, ROWS);
+
+        context.strokeStyle = '#f0f0f0';
+        context.lineWidth = 0.02;
+        for(let i=0; i<=COLS; i++) {
+            context.beginPath(); context.moveTo(i, 0); context.lineTo(i, ROWS); context.stroke();
+        }
+        for(let i=0; i<=ROWS; i++) {
+            context.beginPath(); context.moveTo(0, i); context.lineTo(COLS, i); context.stroke();
+        }
+
+        drawMatrix(arena, {x: 0, y: 0});
+        if (player.matrix) {
+            drawMatrix(player.matrix, player.pos);
+        }
+    }
+
+    function drawMatrix(matrix, offset) {
+        matrix.forEach((row, y) => {
+            row.forEach((value, x) => {
+                if (value !== 0) {
+                    const bx = x + offset.x;
+                    const by = y + offset.y;
+                    
+                    context.fillStyle = colors[value];
+                    context.beginPath();
+                    // 블록을 둥글게 그림
+                    const r = 0.15;
+                    context.moveTo(bx + 0.1, by + 0.05);
+                    context.arcTo(bx + 0.95, by + 0.05, bx + 0.95, by + 0.95, r);
+                    context.arcTo(bx + 0.95, by + 0.95, bx + 0.05, by + 0.95, r);
+                    context.arcTo(bx + 0.05, by + 0.95, bx + 0.05, by + 0.05, r);
+                    context.arcTo(bx + 0.05, by + 0.05, bx + 0.95, by + 0.05, r);
+                    context.fill();
+
+                    // 벨 아이콘
+                    context.fillStyle = 'rgba(0,0,0,0.15)';
+                    context.font = "0.55px sans-serif";
+                    context.textAlign = "center";
+                    context.fillText("💰", bx + 0.5, by + 0.7);
+
+                    context.fillStyle = 'rgba(255,255,255,0.2)';
+                    context.fillRect(bx + 0.15, by + 0.15, 0.2, 0.15);
+                }
+            });
+        });
+    }
+
+    function merge(arena, player) {
+        player.matrix.forEach((row, y) => {
+            row.forEach((value, x) => {
+                if (value !== 0) {
+                    arena[y + player.pos.y][x + player.pos.x] = value;
+                }
+            });
+        });
+    }
+
+    function collide(arena, player) {
+        const [m, o] = [player.matrix, player.pos];
+        for (let y = 0; y < m.length; ++y) {
+            for (let x = 0; x < m[y].length; ++x) {
+                if (m[y][x] !== 0 &&
+                   (arena[y + o.y] && arena[y + o.y][x + o.x]) !== 0) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    function arenaSweep() {
+        let linesCleared = 0;
+        outer: for (let y = arena.length - 1; y > 0; --y) {
+            for (let x = 0; x < arena[y].length; ++x) {
+                if (arena[y][x] === 0) continue outer;
+            }
+            const row = arena.splice(y, 1)[0].fill(0);
+            arena.unshift(row);
+            ++y;
+            linesCleared++;
+        }
+        
+        if (linesCleared > 0) {
+            player.score += linesCleared * 10 * player.stage;
+            player.lines += linesCleared;
+            player.stageLines += linesCleared;
+            if (player.stageLines >= 10) stageClear();
+            updateScore();
+        }
+    }
+
+    function stageClear() {
+        isPaused = true;
+        player.stageLines = 0;
+        msg.innerHTML = `🎉 STAGE ${player.stage} CLEAR! 🎉<br>벨을 듬뿍 모았구리!`;
+        overlay.classList.remove('hidden');
+        startBtn.classList.add('hidden');
+        nextBtn.classList.remove('hidden');
+    }
+
+    function playerDrop() {
+        if (!player.matrix) return;
+        player.pos.y++;
+        if (collide(arena, player)) {
+            player.pos.y--;
+            merge(arena, player);
+            playerReset();
+            arenaSweep();
+        }
+        dropCounter = 0;
+    }
+
+    function playerHardDrop() {
+        if (!player.matrix) return;
+        while(!collide(arena, player)) {
+            player.pos.y++;
+        }
+        player.pos.y--;
+        merge(arena, player);
+        playerReset();
+        arenaSweep();
+        dropCounter = 0;
+    }
+
+    function playerMove(dir) {
+        player.pos.x += dir;
+        if (collide(arena, player)) player.pos.x -= dir;
+    }
+
+    function playerReset() {
+        const pieces = 'ILJOTSZ';
+        player.matrix = createPiece(pieces[pieces.length * Math.random() | 0]);
+        player.pos.y = 0;
+        player.pos.x = (arena[0].length / 2 | 0) - (player.matrix[0].length / 2 | 0);
+        if (collide(arena, player)) gameOver();
+    }
+
+    function playerRotate(dir) {
+        const pos = player.pos.x;
+        let offset = 1;
+        rotate(player.matrix, dir);
+        while (collide(arena, player)) {
+            player.pos.x += offset;
+            offset = -(offset + (offset > 0 ? 1 : -1));
+            if (offset > player.matrix[0].length) {
+                rotate(player.matrix, -dir);
+                player.pos.x = pos;
+                return;
+            }
+        }
+    }
+
+    function rotate(matrix, dir) {
+        for (let y = 0; y < matrix.length; ++y) {
+            for (let x = 0; x < y; ++x) {
+                [matrix[x][y], matrix[y][x]] = [matrix[y][x], matrix[x][y]];
+            }
+        }
+        if (dir > 0) matrix.forEach(row => row.reverse());
+        else matrix.reverse();
+    }
+
+    let dropCounter = 0;
+    let lastTime = 0;
+    let isPaused = true;
+
+    function update(time = 0) {
+        if (isPaused) return;
+        const deltaTime = time - lastTime;
+        lastTime = time;
+        dropCounter += deltaTime;
+        const currentInterval = Math.max(100, 1000 * Math.pow(0.82, player.stage - 1));
+        if (dropCounter > currentInterval) playerDrop();
+        draw();
+        requestAnimationFrame(update);
+    }
+
+    function updateScore() {
+        scoreElement.innerText = player.score;
+        linesElement.innerText = player.lines;
+        stageElement.innerText = player.stage;
+    }
+
+    function gameOver() {
+        isPaused = true;
+        msg.innerHTML = "🌱 다음에 또 놀러와라구! 🌱<br>GAME OVER";
+        overlay.classList.remove('hidden');
+        startBtn.classList.remove('hidden');
+        nextBtn.classList.add('hidden');
+    }
+
+    const arena = createMatrix(10, 20);
+    const player = { pos: {x: 0, y: 0}, matrix: null, score: 0, lines: 0, stage: 1, stageLines: 0 };
+
+    const handleControl = (id, action) => {
+        const el = document.getElementById(id);
+        const trigger = (e) => { e.preventDefault(); if(!isPaused) action(); };
+        el.addEventListener('touchstart', trigger, {passive: false});
+        el.addEventListener('mousedown', trigger);
+    };
+
+    handleControl('btn-left', () => playerMove(-1));
+    handleControl('btn-right', () => playerMove(1));
+    handleControl('btn-down', () => playerDrop());
+    handleControl('btn-rotate', () => playerRotate(1));
+    handleControl('btn-up', () => playerRotate(1));
+    handleControl('btn-drop', () => playerHardDrop());
+    
+    document.getElementById('btn-pause').addEventListener('click', (e) => {
+        e.preventDefault();
+        if(player.matrix) {
+            isPaused = !isPaused;
+            if(!isPaused) { overlay.classList.add('hidden'); lastTime = performance.now(); update(); }
+            else { msg.innerText = "잠시 쉬는 중... 🌱"; overlay.classList.remove('hidden'); }
+        }
+    });
+
+    startBtn.addEventListener('click', () => {
+        arena.forEach(row => row.fill(0));
+        player.score = 0; player.lines = 0; player.stage = 1; player.stageLines = 0;
+        updateScore(); playerReset();
+        overlay.classList.add('hidden'); isPaused = false;
+        lastTime = performance.now(); update();
+    });
+
+    nextBtn.addEventListener('click', () => {
+        player.stage++;
+        updateScore();
+        overlay.classList.add('hidden'); isPaused = false;
+        lastTime = performance.now(); update();
+    });
+
+    document.addEventListener('keydown', event => {
+        if (isPaused) return;
+        if (event.keyCode === 37) playerMove(-1);
+        else if (event.keyCode === 39) playerMove(1);
+        else if (event.keyCode === 40) playerDrop();
+        else if (event.keyCode === 38) playerRotate(1);
+        else if (event.keyCode === 32) playerHardDrop();
+    });
+
+    draw(); 
+</script>
+</body>
+</html>
